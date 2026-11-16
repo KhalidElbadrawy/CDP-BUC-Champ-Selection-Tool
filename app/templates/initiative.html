@@ -59,10 +59,7 @@
 
 <section class="card{{ " locked" if done.get(6) }}"><h2>{{ _("Step 6 · Send assessment links") }}</h2>
 {{ locked_note(6) }}<fieldset class="lockable" {{ "disabled" if done.get(6) }}>
-<p class="small muted">{{ _("{n} shortlisted candidate(s). Press Invite next to a nominee below to email them their personal link, or download a mail-merge list (name, email, personal link) and send the links from your own mailbox. Creating links again replaces older ones.", n=shortlisted) }}</p>
-{% if mail.configured %}<p class="small">✓ {{ _("Email is set up: invitations are sent from {sender}.", sender=mail.sender) }}</p>
-{% elif production %}<div class="warnbox small">{{ _("Email isn't set up yet, so the Invite buttons are switched off. Add the SMTP settings in the hosting service (see Settings), or download the links list.") }}</div>
-{% else %}<div class="notice small">{{ _("Demo: email isn't set up, so Invite saves each invitation on the nominee's page without sending it.") }}</div>{% endif %}
+<p class="small muted">{{ _("{n} shortlisted candidate(s). Press Invite next to a nominee below: Outlook opens a new message with their name and personal link, and you check it and press Send. Or download a mail-merge list (name, email, personal link). Creating links again replaces older ones.", n=shortlisted) }}</p>
 <form method="post" action="/i/{{ i.id }}/links.csv" class="actions"><input type="hidden" name="csrf" value="{{ csrf }}">
 <button name="scope" value="new" {{ "disabled" if not shortlisted }}>{{ _("Download links for candidates without one") }}</button>
 <button name="scope" value="all" class="secondary" {{ "disabled" if not shortlisted }}>{{ _("Recreate all links") }}</button></form></fieldset></section>
@@ -80,7 +77,7 @@
 <td class="small">{% if c.cv_status == "ok" %}✓{% elif c.cv_status %}<span class="pill warn">{{ _(c.cv_status) }}</span>{% else %}—{% endif %}</td>
 <td>{{ m.fit_pill(c.fit_final) }}{% if c.fit_override_reason %} <span class="small muted" title="{{ c.fit_override_reason }}">{{ _("(changed)") }}</span>{% endif %}</td>
 <td>{{ m.status_pill(c.status) }}{% if c.last_error %}<div class="small overdue">{{ _(c.last_error) }}</div>{% endif %}</td><td class="outcome">{{ m.outcome_pill(c.outcome) }}</td>
-<td class="invite-cell">{% if c.status in wf.INVITABLE %}{% if c.email %}{{ m.invite_button(c, step6_done, production and not mail.configured, "initiative") }}{% else %}<span class="small muted" title="{{ _("Download the links list and send theirs yourself.") }}">{{ _("No email") }}</span>{% endif %}{% endif %}{{ m.invite_note(c.last_invite) }}{% if not c.last_invite and c.status not in wf.INVITABLE %}—{% endif %}</td></tr>
+<td class="invite-cell">{% if c.status in wf.INVITABLE %}{{ m.invite_button(c, step6_done, "initiative") }}{% if not c.email %}<div class="small muted">{{ _("No email on record") }}</div>{% endif %}{% endif %}{{ m.invite_note(c.last_invite) }}{% if not c.last_invite and c.status not in wf.INVITABLE %}—{% endif %}</td></tr>
 {% else %}<tr><td colspan="8">{{ _("No nominees yet. Import the survey results (step 2).") }}</td></tr>{% endfor %}</tbody></table></div>
 </section>
 
@@ -102,4 +99,5 @@
 <label for="cn">{{ _h("Type the initiative's name to confirm: <strong>{name}</strong>", name=i.name) }}</label><input dir="auto" id="cn" type="text" name="confirm_name" autocomplete="off" required>
 <div class="actions"><button class="danger">{{ _("Delete permanently") }}</button></div></form>
 </details>
+{{ m.invite_dialog() }}
 {% endblock %}

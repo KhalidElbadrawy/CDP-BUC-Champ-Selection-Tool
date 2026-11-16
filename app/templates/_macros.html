@@ -30,14 +30,31 @@
 <p><strong>{{ _("Score:") }}</strong> <bdi>{{ _(result.score_text) }}</bdi> · <strong>{{ _("Threshold:") }}</strong> <bdi>{{ result.threshold|int }}/100</bdi> · <strong>{{ _("Evidence coverage:") }}</strong> {{ _(result.evidence_coverage) }}</p>
 {% endmacro %}
 {% macro invite_note(e) -%}
-{%- if e -%}{% set d = e.created_at[:10] %}<div class="small {{ 'overdue' if e.status == 'failed' else 'muted' }}"{% if e.error %} title="{{ _(e.error) }}"{% endif %}>
-{%- if e.status == "sent" %}✓ {{ _("Emailed {date}", date=d) }}{% elif e.status == "demo" %}{{ _("Saved, not sent {date}", date=d) }}{% else %}{{ _("Not sent {date}", date=d) }}{% endif %}</div>{%- endif -%}
+{%- if e -%}<div class="small muted invite-note">{% if e.status == "sent" %}✓ {{ _("Emailed {date}", date=e.created_at[:10]) }}{% else %}✓ {{ _("Outlook message opened {date}", date=e.created_at[:10]) }}{% endif %}</div>{%- endif -%}
 {%- endmacro %}
-{% macro invite_button(c, step6_done, blocked, next="") -%}
+{% macro invite_button(c, step6_done, next="") -%}
 {%- set resend = c.status != "Shortlisted" -%}
 <form method="post" action="/c/{{ c.id }}/invite" class="invite-form"><input type="hidden" name="csrf" value="{{ csrf }}">{% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
-<button class="small{{ ' secondary' if resend }}"{% if step6_done %} disabled title="{{ _("Step 6 is marked complete. Reopen it to send invitations.") }}"{% elif blocked %} disabled title="{{ _("Email isn't set up yet.") }}"{% elif resend %} data-confirm="{{ _("Send {name} a new invitation? Their earlier link will stop working.", name=c.name) }}" onclick="return confirm(this.dataset.confirm)"{% endif %}>
+<button class="small{{ ' secondary' if resend }}"{% if step6_done %} disabled title="{{ _("Step 6 is marked complete. Reopen it to send invitations.") }}"{% else %} title="{{ _("Opens a new Outlook message to {name} with their personal link. You check it and press Send.", name=c.name) }}"{% if resend %} data-confirm="{{ _("Create a new link for {name} and open a new Outlook message? Their earlier link will stop working.", name=c.name) }}" onclick="return confirm(this.dataset.confirm)"{% endif %}{% endif %}>
 {{- _("Resend") if resend else _("Invite") }}</button></form>
+{%- endmacro %}
+{% macro invite_dialog() -%}
+<dialog id="invite-dialog" class="invite-dialog" aria-labelledby="idlg-title">
+<form method="dialog" class="idlg-x"><button class="small secondary" aria-label="{{ _("Close") }}">✕</button></form>
+<h2 id="idlg-title">{{ _("Invitation ready") }}</h2>
+<p data-f="lead" data-tpl="{{ _("Outlook should now show a new message to {name} with their personal link. Check it, then press Send.") }}"></p>
+<p class="small warnbox" data-f="noemail" hidden>{{ _("There is no email address on record for this nominee: type it in the To line.") }}</p>
+<div class="actions">
+<a class="btn" data-f="mailto">{{ _("Open in Outlook again") }}</a>
+<a class="btn secondary" data-f="other" data-label-ar="{{ _("Open the Arabic version") }}" data-label-en="{{ _("Open the English version") }}"></a>
+<a class="btn secondary" data-f="web" target="_blank" rel="noopener">{{ _("Use Outlook on the web") }}</a>
+</div>
+<label for="idlg-text" class="small">{{ _("The message, to copy into another app if you prefer:") }}</label>
+<textarea id="idlg-text" readonly rows="10"></textarea>
+<div class="actions"><button type="button" class="small secondary" data-f="copy" data-copied="{{ _("Copied") }}">{{ _("Copy message") }}</button></div>
+<p class="small muted">{{ _("The link was created now and expires on {date}. Any earlier link for this nominee no longer works.", date="__DATE__") }}</p>
+</dialog>
+<script src="/static/invite.js" defer></script>
 {%- endmacro %}
 {% macro file_input(name, accept, label, multiple=False) -%}
 <label class="filepick"><input type="file" name="{{ name }}" accept="{{ accept }}" {{ "multiple" if multiple }} required aria-label="{{ label }}" data-none="{{ _("No file chosen") }}" data-many="{{ _("{n} files chosen") }}"><span class="pick-btn" aria-hidden="true">{{ _("Choose files") if multiple else _("Choose file") }}</span><span class="fname">{{ _("No file chosen") }}</span></label>

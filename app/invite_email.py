@@ -1,16 +1,23 @@
-"""The invitation email sent when the Change Lead presses Invite. Bilingual: English and Arabic,
-in the order of the language the Change Lead is using."""
+"""The invitation the Change Lead sends from Outlook. Pressing Invite opens a new Outlook message
+(through a mailto: link) already addressed to the nominee, with their name and personal link; the
+Change Lead reviews it and presses Send.
+
+Outlook only accepts about 2,000 characters through a mailto: link, and Arabic text grows about
+six times when it is put into a link, so each draft is in one language. Keep the wording short.
+"""
 from __future__ import annotations
 
 from datetime import date
-from html import escape
+from urllib.parse import quote
 
-SUBJECT = {
-    "en": "Your invitation: CDP Business User Champion assessment",
-    "ar": "دعوتك لتقييم أبطال مستخدمي الأعمال في المنصات الرقمية المشتركة",
-}
+MAILTO_LIMIT = 1900  # stay under Outlook's ~2,000-character limit for mailto: links
 
 AR_MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]
+
+SUBJECT = {
+    "en": "Your CDP Business User Champion assessment",
+    "ar": "دعوة لتقييم أبطال المنصات الرقمية",
+}
 
 
 def _date(iso: str, lang: str) -> str:
@@ -18,61 +25,46 @@ def _date(iso: str, lang: str) -> str:
     return f"{d.day} {AR_MONTHS[d.month - 1]} {d.year}" if lang == "ar" else f"{d.day} {d.strftime('%B')} {d.year}"
 
 
-def _paragraphs(lang: str, name: str, initiative: str, expires: str) -> tuple[str, list[str], str, list[str]]:
-    """greeting, paragraphs before the link, link label, paragraphs after the link."""
+def _body(lang: str, name: str, initiative: str, link: str, when: str) -> str:
     if lang == "ar":
-        return (
-            f"عزيزي/عزيزتي {name}،",
-            [f"يسعدنا إبلاغك بأنه تم ترشيحك ضمن القائمة المختصرة لتكون بطلاً لمستخدمي الأعمال في المنصات الرقمية المشتركة ({initiative}).",
-             "الخطوة التالية تقييم قصير عبر الإنترنت بعنوان «نافذة الإطلاق»: لعبة قصصية تدور في الساعة الأخيرة قبل إطلاق صاروخ، "
-             "يليها سؤالان قصيران عن عملك الفعلي. يستغرق نحو 35 دقيقة، ولا توجد أسئلة خادعة؛ تصرّف كما تتصرف فعلاً. "
-             "يمكنك اختيار العربية أو الإنجليزية، وتتوفر نسخة مكتوبة إن كنت تفضّلها."],
-            "رابطك الشخصي:",
-            [f"هذا الرابط خاص بك، فيُرجى عدم مشاركته. تنتهي صلاحيته في {expires}. يُحفظ تقدّمك، لذا يمكنك التوقف والعودة لاحقاً.",
-             "الأفضل استخدام حاسوب محمول أو جهاز لوحي مع تشغيل الصوت.",
-             "إن كانت لديك أسئلة، أو احتجت إلى وقت إضافي أو أي ترتيب تيسيري آخر، فيُرجى الرد على هذه الرسالة.",
-             "مع التحية،\nقائد التغيير\nالمنصات الرقمية المشتركة"],
-        )
-    return (
-        f"Dear {name},",
-        [f"We're pleased to let you know that you have been shortlisted as a possible CDP Business User Champion for {initiative}.",
-         "The next step is a short online assessment called LAUNCH WINDOW: a story game set in the last hour before a rocket launch, "
-         "followed by two short questions about your real work. It takes about 35 minutes. There are no trick questions; act as you "
-         "really would. You can choose English or Arabic, and a written version is available if you prefer."],
-        "Your personal link:",
-        [f"This link is for you only, so please don't forward it. It expires on {expires}. Your progress is saved, so you can stop and come back.",
-         "It works best on a laptop or tablet with the sound on.",
-         "If you have questions, or need extra time or another adjustment, just reply to this email.",
-         "Kind regards,\nCDP Change Lead\nCommon Digital Platforms"],
-    )
+        about = f" ({initiative})" if initiative else ""
+        return (f"عزيزي/عزيزتي {name}،\n\n"
+                f"تم ترشيحك ضمن القائمة المختصرة لأبطال مستخدمي الأعمال{about}.\n\n"
+                "الخطوة التالية تقييم «نافذة الإطلاق» (نحو 35 دقيقة). افتح رابطك الشخصي:\n"
+                f"{link}\n\n"
+                f"الرابط خاص بك وينتهي في {when}. للأسئلة أو لطلب وقت إضافي، رُدّ على هذه الرسالة.\n\n"
+                "مع التحية،\n")
+    about = f" for {initiative}" if initiative else ""
+    return (f"Dear {name},\n\n"
+            f"Congratulations: you have been shortlisted as a possible CDP Business User Champion{about}.\n\n"
+            "The next step is a short online assessment called LAUNCH WINDOW. It takes about 35 minutes, "
+            "in English or Arabic. Please open your personal link:\n"
+            f"{link}\n\n"
+            f"This link is for you only and expires on {when}. Your progress is saved if you need to stop. "
+            "If you have questions or need extra time, just reply to this email.\n\n"
+            "Kind regards,\n")
 
 
-def build(name: str, initiative: str, link: str, expires_iso: str, first: str = "en") -> tuple[str, str, str]:
-    """Returns (subject, plain text, html)."""
-    order = ["ar", "en"] if first == "ar" else ["en", "ar"]
-    subject = f"{SUBJECT[order[0]]} | {SUBJECT[order[1]]}"
+def draft(name: str, initiative: str, link: str, expires_iso: str, lang: str = "en", to: str = "") -> tuple[str, str]:
+    """Returns (subject, body) for one language, short enough for a mailto: link.
+    A very long name or initiative title is the first thing left out if the message would not fit."""
+    when = _date(expires_iso, lang)
+    body = _body(lang, name, initiative, link, when)
+    if len(mailto(to, SUBJECT[lang], body)) > MAILTO_LIMIT:
+        body = _body(lang, name, "", link, when)
+    return SUBJECT[lang], body
 
-    text_parts, html_parts = [], []
-    for lang in order:
-        greet, before, label, after = _paragraphs(lang, name, initiative, _date(expires_iso, lang))
-        text_parts.append("\n\n".join([greet, *before, f"{label}\n{link}", *after]))
-        rtl = lang == "ar"
-        p = ''.join(f'<p style="margin:0 0 14px">{escape(x).replace(chr(10), "<br>")}</p>' for x in before)
-        q = ''.join(f'<p style="margin:0 0 14px">{escape(x).replace(chr(10), "<br>")}</p>' for x in after)
-        html_parts.append(
-            f'<div dir="{"rtl" if rtl else "ltr"}" lang="{lang}" style="text-align:{"right" if rtl else "left"};'
-            f'font:15px/1.6 {"Tahoma," if rtl else ""}Segoe UI,Arial,sans-serif;color:#1b2333">'
-            f'<p style="margin:0 0 14px">{escape(greet)}</p>{p}'
-            f'<p style="margin:0 0 6px"><strong>{escape(label)}</strong></p>'
-            f'<p style="margin:0 0 18px"><a href="{escape(link)}" dir="ltr" style="display:inline-block;padding:11px 20px;'
-            f'background:#0b6fd6;color:#ffffff;border-radius:999px;text-decoration:none;font-weight:bold">'
-            f'{"افتح التقييم" if rtl else "Open the assessment"}</a></p>'
-            f'<p style="margin:0 0 18px;font-size:12px;color:#5a6478;word-break:break-all" dir="ltr">{escape(link)}</p>'
-            f'{q}</div>')
-    sep = "\n\n" + "-" * 40 + "\n\n"
-    text = sep.join(text_parts)
-    html = ('<!doctype html><html><body style="margin:0;padding:24px;background:#f3f5f9">'
-            '<div style="max-width:620px;margin:0 auto;background:#ffffff;border-radius:16px;padding:28px">'
-            + '<hr style="border:0;border-top:1px solid #e3e7ef;margin:24px 0">'.join(html_parts)
-            + '</div></body></html>')
-    return subject, text, html
+
+def _enc(text: str) -> str:
+    return quote(text.replace("\r\n", "\n").replace("\n", "\r\n"), safe="")
+
+
+def mailto(to: str, subject: str, body: str) -> str:
+    """Opens a new message in the default mail app (Outlook on most work computers)."""
+    return f"mailto:{quote(to or '', safe='@')}?subject={_enc(subject)}&body={_enc(body)}"
+
+
+def outlook_web(to: str, subject: str, body: str) -> str:
+    """The same new message in Outlook on the web (Microsoft 365 work accounts)."""
+    return (f"https://outlook.office.com/mail/deeplink/compose?to={quote(to or '', safe='@')}"
+            f"&subject={_enc(subject)}&body={_enc(body)}")

@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block title %}{{ _("Invitation ready") }} · {{ c.name }}{% endblock %}{% block content %}
+{# Shown when the Invite button is used without JavaScript: the same message, opened by a click. #}
+<p><a href="/i/{{ c.initiative_id }}#nominees">{{ "→" if dir == "rtl" else "←" }} {{ c.initiative_name }}</a></p>
+<h1>{{ _("Invitation ready") }}</h1>
+<div class="card">
+<p>{{ _("Open the message in Outlook, check it, then press Send.") }}{% if not d.to %} {{ _("There is no email address on record for this nominee: type it in the To line.") }}{% endif %}</p>
+{% for lang in [d.first, "ar" if d.first == "en" else "en"] %}{% set x = d.drafts[lang] %}
+<h2>{{ _("English") if lang == "en" else "العربية" }}</h2>
+<div class="actions"><a class="btn{{ ' secondary' if not loop.first }}" href="{{ x.mailto }}">{{ _("Open in Outlook") }}</a>
+<a class="btn secondary" href="{{ x.web }}" target="_blank" rel="noopener">{{ _("Use Outlook on the web") }}</a></div>
+<pre class="email-preview" dir="{{ 'rtl' if lang == 'ar' else 'ltr' }}">{{ x.subject }}
+
+{{ x.body }}</pre>{% endfor %}
+<p class="small muted">{{ _("The link was created now and expires on {date}. Any earlier link for this nominee no longer works.", date=d.expires) }}</p>
+<p><a class="btn secondary" href="/c/{{ c.id }}">{{ _("Back to {name}", name=c.name) }}</a></p>
+</div>
+{% endblock %}

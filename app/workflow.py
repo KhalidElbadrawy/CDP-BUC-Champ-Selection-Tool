@@ -9,7 +9,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from app import ai, config, db, extraction, invite_email, mailer, production, scoring, security
+from app import ai, config, db, extraction, invite_email, scoring, security
 
 STATUSES = [
     "No Consent", "Awaiting CV", "CV Unreadable", "CV Uploaded", "Shortlisted", "Not Shortlisted",
@@ -26,7 +26,7 @@ STEPS = [
     (3, "Upload CVs", "Bulk upload the nominees' CVs (PDF or DOCX)."),
     (4, "AI fit rating", "Run the AI CV screening: High, Moderate, Low or Doesn't Fit."),
     (5, "Review shortlist", "Check the shortlist and override any fit category with a reason."),
-    (6, "Send assessment links", "Press Invite to email each shortlisted nominee their personal link, or download the mail-merge list."),
+    (6, "Send assessment links", "Press Invite to open an Outlook message with each nominee's personal link, or download the mail-merge list."),
     (7, "Assessments completed", "Nominees complete the LAUNCH WINDOW assessment; the AI assesses their evidence."),
     (8, "Review reports", "Read each candidate's assessment report."),
     (9, "Approve champions", "Approve or decline each assessed candidate with a short rationale."),
@@ -296,42 +296,31 @@ def can_email(c: dict) -> bool:
     return bool(c.get("email")) and "@" in c["email"]
 
 
-async def email_invite(c: dict, first_lang: str = "en") -> dict:
-    """Create a fresh personal link and email it to the nominee.
-
-    The earlier link keeps working until the new one is delivered, so a failed send never locks
-    anyone out. The stored copy of the email has the link shortened; the working link is not kept.
-    Returns {"status": "sent" | "demo" | "failed", "error": str | None, "link": raw link (demo only)}."""
+def prepare_invite(c: dict, first_lang: str = "en") -> dict:
+    """Create a fresh personal link and the Outlook message that carries it. The Change Lead sends
+    the message from their own Outlook. Earlier links stop working. The stored copy of the message
+    has the link shortened; the working link is not kept."""
     _active(c)
     if c["status"] not in INVITABLE:
         raise WorkflowError("Only shortlisted candidates can be sent an assessment link.")
-    if not can_email(c):
-        raise WorkflowError("This nominee has no email address. Download the links list and send theirs yourself.")
-    if not mailer.configured() and production.is_production():
-        raise WorkflowError("Email sending isn't set up yet, so nothing was sent. Add the SMTP settings in the "
-                            "hosting service, or download the links list and send the links yourself.")
     initiative = db.q1("SELECT name FROM initiatives WHERE id=?", (c["initiative_id"],))["name"]
-    raw = security.issue_link(c["id"], keep_others=True)
+    raw = security.issue_link(c["id"])
     link = security.link_for(raw)
-    subject, text, html = invite_email.build(c["name"], initiative, link, security.link_expiry(raw), first_lang)
-    status, error = "demo", None
-    if mailer.configured():
-        try:
-            await mailer.send(c["email"], subject, text, html)
-            status = "sent"
-        except mailer.MailError as e:
-            status, error = "failed", str(e)
+    expires = security.link_expiry(raw)
+    to = c["email"] if can_email(c) else ""
+    drafts = {}
+    for lang in ("en", "ar"):
+        subject, body = invite_email.draft(c["name"], initiative, link, expires, lang, to)
+        drafts[lang] = {"subject": subject, "body": body,
+                        "mailto": invite_email.mailto(to, subject, body), "web": invite_email.outlook_web(to, subject, body)}
+    first = first_lang if first_lang in drafts else "en"
+    short = security.link_for("…" + raw[-4:])
     db.ex("INSERT INTO emails(candidate_id, kind, to_addr, subject, body_text, status, error, created_at) VALUES (?,?,?,?,?,?,?,?)",
-          (c["id"], "invite", c["email"], subject, text.replace(link, security.link_for("…" + raw[-4:])), status, error, db.now()))
-    if status == "failed":
-        security.cancel_link(raw)
-        db.audit("invite.failed", actor="lead", candidate_id=c["id"], error=error)
-        return {"status": status, "error": error, "link": None}
-    security.keep_only_link(c["id"], raw)
+          (c["id"], "invite", to or "—", drafts[first]["subject"], drafts[first]["body"].replace(link, short), "draft", None, db.now()))
     if c["status"] == "Shortlisted":
         set_status(c["id"], "Invited", "lead")
-    db.audit("invite.emailed" if status == "sent" else "invite.recorded_demo", actor="lead", candidate_id=c["id"], to=c["email"])
-    return {"status": status, "error": None, "link": link if status == "demo" else None}
+    db.audit("invite.draft_opened", actor="lead", candidate_id=c["id"], to=to or None)
+    return {"name": c["name"], "to": to, "first": first, "expires": expires[:10], "drafts": drafts}
 
 
 def last_invite(cid: int) -> dict | None:
