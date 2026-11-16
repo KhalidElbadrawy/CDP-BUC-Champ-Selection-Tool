@@ -32,10 +32,10 @@
 {% macro invite_note(e) -%}
 {%- if e -%}<div class="small muted invite-note">{% if e.status == "sent" %}✓ {{ _("Emailed {date}", date=e.created_at[:10]) }}{% else %}✓ {{ _("Outlook message opened {date}", date=e.created_at[:10]) }}{% endif %}</div>{%- endif -%}
 {%- endmacro %}
-{% macro invite_button(c, step6_done, next="") -%}
+{% macro invite_button(c, block, next="") -%}
 {%- set resend = c.status != "Shortlisted" -%}
 <form method="post" action="/c/{{ c.id }}/invite" class="invite-form"><input type="hidden" name="csrf" value="{{ csrf }}">{% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
-<button class="small{{ ' secondary' if resend }}"{% if step6_done %} disabled title="{{ _("Step 6 is marked complete. Reopen it to send invitations.") }}"{% else %} title="{{ _("Opens a new Outlook message to {name} with their personal link. You check it and press Send.", name=c.name) }}"{% if resend %} data-confirm="{{ _("Create a new link for {name} and open a new Outlook message? Their earlier link will stop working.", name=c.name) }}" onclick="return confirm(this.dataset.confirm)"{% endif %}{% endif %}>
+<button class="small{{ ' secondary' if resend }}"{% if block %} disabled title="{{ _(block) }}"{% else %} title="{{ _("Opens a new Outlook message to {name} with their personal link. You check it and press Send.", name=c.name) }}"{% if resend %} data-confirm="{{ _("Create a new link for {name} and open a new Outlook message? Their earlier link will stop working.", name=c.name) }}" onclick="return confirm(this.dataset.confirm)"{% endif %}{% endif %}>
 {{- _("Resend") if resend else _("Invite") }}</button></form>
 {%- endmacro %}
 {% macro invite_dialog() -%}

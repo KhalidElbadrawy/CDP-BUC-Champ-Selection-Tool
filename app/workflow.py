@@ -71,9 +71,32 @@ def create_initiative(name: str, platform: str = "", description: str = "") -> i
     return iid
 
 
-def set_step(iid: int, step_no: int, complete: bool) -> None:
+def step_states(iid: int) -> tuple[set[int], int | None]:
+    """(completed step numbers, the current step: the first one not completed, or None when all are)."""
+    done = {r["step_no"] for r in db.q("SELECT step_no FROM initiative_steps WHERE initiative_id=? AND completed_at IS NOT NULL", (iid,))}
+    return done, next((no for no, _, _ in STEPS if no not in done), None)
+
+
+def step_block(iid: int, no: int) -> str | None:
+    """Why the actions of step `no` are closed, or None while it is the current step. Steps open one at a time:
+    a completed step is locked until reopened, and a later step waits until the steps before it are done."""
+    done, current = step_states(iid)
+    if no in done:
+        return f"Step {no} is marked complete. Reopen it to make changes."
+    if no != current:
+        return f"Step {no} isn't open yet. Complete step {current} first."
+    return None
+
+
+def set_step(iid: int, step_no: int, complete: bool, in_order: bool = False) -> None:
+    """Mark a step complete or reopen it. With in_order (the Change Lead's button), only the current step
+    can be completed; any completed step can be reopened."""
     if step_no not in {s[0] for s in STEPS}:
         raise WorkflowError("Unknown step.")
+    if complete and in_order:
+        done, current = step_states(iid)
+        if step_no not in done and step_no != current:
+            raise WorkflowError(f"Complete step {current} first.")
     db.ex("UPDATE initiative_steps SET completed_at=? WHERE initiative_id=? AND step_no=?",
           (db.now() if complete else None, iid, step_no))
     db.audit("step.completed" if complete else "step.reopened", actor="lead", initiative_id=iid, step=step_no)
@@ -105,6 +128,7 @@ def step_progress(iid: int) -> list[dict]:
         item = {"no": no, "title": title, "hint": hint, "progress": counts[no], "completed_at": done.get(no), "current": False}
         if not item["completed_at"] and not current_found:
             item["current"], current_found = True, True
+        item["state"] = "done" if item["completed_at"] else ("current" if item["current"] else "upcoming")
         out.append(item)
     return out
 

@@ -45,6 +45,13 @@ def csrf(c):
     return hmac.new(config.settings.secret_key.encode(), ("csrf:" + basis).encode(), hashlib.sha256).hexdigest()
 
 
+def reach_step(iid, n):
+    """Bring an initiative to step n: the steps before it complete, step n open."""
+    for no in range(1, n):
+        workflow.set_step(iid, no, True)
+    workflow.set_step(iid, n, False)
+
+
 def by_name(name, iid=1):
     return workflow.cand(db.q1("SELECT id FROM candidates WHERE name=? AND initiative_id=?", (name, iid))["id"])
 
@@ -470,6 +477,7 @@ def test_cv_matching_handles_real_file_names():
 def test_bulk_consent_and_screening_blockers(client):
     login(client)
     iid = workflow.create_initiative("Consent Test")
+    reach_step(iid, 4)
     workflow.import_records(iid, [dict(name="No Consent One", entity="E", consent=False, row_number=2),
                                   dict(name="No Consent Two", entity="E", consent=False, row_number=3)])
     assert workflow.screening_blockers(iid)["no_consent"] == 2
@@ -523,13 +531,27 @@ def test_live_call_uses_structured_outputs(monkeypatch):
 def test_completed_steps_lock_their_actions(client):
     login(client)
     iid = workflow.create_initiative("Lock Test")
-    workflow.set_step(iid, 2, True)
+    csv_file = {"file": ("n.csv", b"Nominee name,Entity\nA B,E\n")}
+    # a new initiative: step 1 is current, everything after it is greyed out and closed
+    page = client.get(f"/i/{iid}").text
+    assert page.count('<li class="upcoming"') == 8 and page.count('<li class="current"') == 1
+    assert 'class="card upcoming"' in page and "this step opens when step 1 is complete" in page
+    r = client.post(f"/i/{iid}/import", data={"csrf": csrf(client)}, files=csv_file)
+    assert "Step 2 isn&#39;t open yet. Complete step 1 first." in r.text
+    r = client.post(f"/i/{iid}/step/3", data={"csrf": csrf(client), "complete": "1"})
+    assert "Complete step 1 first." in r.text and not workflow.step_states(iid)[0]
+    # step 1 done: step 2 opens
+    client.post(f"/i/{iid}/step/1", data={"csrf": csrf(client), "complete": "1"})
+    r = client.post(f"/i/{iid}/import", data={"csrf": csrf(client)}, files=csv_file)
+    assert "Check the survey columns" in r.text
+    # step 2 done: its card locks (green) until reopened
+    client.post(f"/i/{iid}/step/2", data={"csrf": csrf(client), "complete": "1"})
     page = client.get(f"/i/{iid}").text
     assert 'class="card locked"' in page and "Step 2 completed" in page
-    r = client.post(f"/i/{iid}/import", data={"csrf": csrf(client)}, files={"file": ("n.csv", b"Nominee name,Entity\nA B,E\n")})
+    r = client.post(f"/i/{iid}/import", data={"csrf": csrf(client)}, files=csv_file)
     assert "Step 2 is marked complete" in r.text
     client.post(f"/i/{iid}/step/2", data={"csrf": csrf(client), "complete": "0"})
-    r = client.post(f"/i/{iid}/import", data={"csrf": csrf(client)}, files={"file": ("n.csv", b"Nominee name,Entity\nA B,E\n")})
+    r = client.post(f"/i/{iid}/import", data={"csrf": csrf(client)}, files=csv_file)
     assert "Check the survey columns" in r.text
 
 
@@ -582,6 +604,7 @@ def token_in(text):
 def test_invite_opens_an_outlook_message_with_name_and_private_link(client):
     login(client)
     c = fresh_candidate("Lina Draft", "high")
+    reach_step(c["initiative_id"], 6)
     assert c["status"] == "Shortlisted"
     page = client.get(f"/i/{c['initiative_id']}").text
     assert 'action="/c/%d/invite"' % c["id"] in page and 'id="invite-dialog"' in page and "/static/invite.js" in page
@@ -616,6 +639,7 @@ def test_invite_opens_an_outlook_message_with_name_and_private_link(client):
 def test_invite_without_javascript_shows_the_draft_page(client):
     login(client)
     c = fresh_candidate("Ivy Page", "high")
+    reach_step(c["initiative_id"], 6)
     r = press_invite(client, c, headers={})
     assert r.status_code == 200 and "Invitation ready" in r.text
     links = re.findall(r'href="(mailto:[^"]+)"', r.text)
@@ -627,6 +651,9 @@ def test_invite_without_javascript_shows_the_draft_page(client):
 def test_invite_rules_and_long_names(client):
     login(client)
     c = fresh_candidate("Nora Rules", "high")
+    r = press_invite(client, c)
+    assert r.status_code == 409 and "isn't open yet" in r.json()["error"]  # invitations wait for step 6
+    reach_step(c["initiative_id"], 6)
     db.ex("UPDATE candidates SET email=NULL WHERE id=?", (c["id"],))
     d = press_invite(client, workflow.cand(c["id"])).json()
     assert d["to"] == "" and urlparse(d["drafts"]["en"]["mailto"]).path == ""  # type the address in Outlook
@@ -638,6 +665,7 @@ def test_invite_rules_and_long_names(client):
     client.cookies.set("lang", "en")
     workflow.set_step(c["initiative_id"], 6, False)
     low = fresh_candidate("Omar Low", "low")
+    reach_step(low["initiative_id"], 6)
     r = press_invite(client, low)
     assert r.status_code == 409 and "shortlisted" in r.json()["error"]
     # Arabic names and titles are long once put in a link: the draft still fits

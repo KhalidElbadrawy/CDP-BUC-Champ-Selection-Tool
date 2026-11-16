@@ -9,40 +9,45 @@
 </section>
 
 {% set done = {} %}{% for s in steps %}{% if s.completed_at %}{% set _x = done.update({s.no: s.completed_at}) %}{% endif %}{% endfor %}
+{% set cur = (steps|selectattr("current")|first) %}{% set cur_no = cur.no if cur else none %}
+{% macro card_class(no) %}{{ " locked" if done.get(no) else (" upcoming" if no != cur_no else "") }}{% endmacro %}
+{% macro closed(no) %}{{ "disabled" if done.get(no) or no != cur_no }}{% endmacro %}
 {% macro locked_note(no) %}{% if done.get(no) %}<div class="locked-note" role="status"><span class="locked-badge">✓ {{ _("Step {no} completed {date}", no=no, date=done[no][:10]) }}</span>
 <span class="small muted">{{ _("Reopen this step to make changes.") }}</span>
-<form method="post" action="/i/{{ i.id }}/step/{{ no }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="complete" value="0"><button class="small secondary">{{ _("Reopen") }}</button></form></div>{% endif %}{% endmacro %}
+<form method="post" action="/i/{{ i.id }}/step/{{ no }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="complete" value="0"><button class="small secondary">{{ _("Reopen") }}</button></form></div>
+{% elif no != cur_no %}<div class="upcoming-note" role="status">{{ _("Not open yet: this step opens when step {no} is complete.", no=cur_no) }}</div>{% endif %}{% endmacro %}
 <div class="layout-2">
 <section class="card tracker" aria-label="{{ _("Step tracker") }}"><h2>{{ _("Steps") }}</h2>
 <ol class="steplist">{% for s in steps %}
-<li class="{{ 'done' if s.completed_at else ('current' if s.current else '') }}">
+<li class="{{ s.state }}"{% if s.state == "upcoming" %} aria-disabled="true"{% endif %}>
   <div class="stepnum" aria-hidden="true">{{ "✓" if s.completed_at else s.no }}</div>
   <div class="stepbody"><strong>{{ _(s.title) }}</strong>{% if s.current %} <span class="pill info">{{ _("next") }}</span>{% endif %}
     <div class="small muted">{{ _(s.hint) }}</div>
     {% if s.progress %}<div class="small">{{ _(s.progress) }}</div>{% endif %}
     {% if s.completed_at %}<div class="small muted">{{ _("Completed {date}", date=s.completed_at[:10]) }}</div>{% endif %}
   </div>
-  <form method="post" action="/i/{{ i.id }}/step/{{ s.no }}"><input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if s.state == "upcoming" %}<span class="step-wait" title="{{ _("Opens when step {no} is complete.", no=cur_no) }}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg><span class="sr">{{ _("Not open yet") }}</span></span>
+  {% else %}<form method="post" action="/i/{{ i.id }}/step/{{ s.no }}"><input type="hidden" name="csrf" value="{{ csrf }}">
   {% if s.completed_at %}<input type="hidden" name="complete" value="0"><button class="small secondary" aria-label="{{ _("Reopen step {no}", no=s.no) }}">{{ _("Reopen") }}</button>
-  {% else %}<input type="hidden" name="complete" value="1"><button class="small" aria-label="{{ _("Mark step {no} complete", no=s.no) }}">{{ _("Mark complete") }}</button>{% endif %}</form>
+  {% else %}<input type="hidden" name="complete" value="1"><button class="small" aria-label="{{ _("Mark step {no} complete", no=s.no) }}">{{ _("Mark complete") }}</button>{% endif %}</form>{% endif %}
 </li>{% endfor %}</ol>
 </section>
 
 <div class="stack">
-<section class="card{{ " locked" if done.get(2) }}"><h2>{{ _("Step 2 · Import survey results") }}</h2>
-{{ locked_note(2) }}<fieldset class="lockable" {{ "disabled" if done.get(2) }}>
+<section class="card{{ card_class(2) }}"><h2>{{ _("Step 2 · Import survey results") }}</h2>
+{{ locked_note(2) }}<fieldset class="lockable" {{ closed(2) }}>
 <p class="small muted">{{ _("Upload the Excel or CSV export from your survey tool. You'll check the matched columns before anything is imported.") }}</p>
 <form method="post" action="/i/{{ i.id }}/import" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf }}">
 {{ m.file_input("file", ".xlsx,.csv", _("Survey export file")) }}<div class="actions"><button>{{ _("Upload survey file") }}</button></div></form></fieldset></section>
 
-<section class="card{{ " locked" if done.get(3) }}"><h2>{{ _("Step 3 · Upload CVs") }}</h2>
-{{ locked_note(3) }}<fieldset class="lockable" {{ "disabled" if done.get(3) }}>
+<section class="card{{ card_class(3) }}"><h2>{{ _("Step 3 · Upload CVs") }}</h2>
+{{ locked_note(3) }}<fieldset class="lockable" {{ closed(3) }}>
 <p class="small muted">{{ _h("Select many files at once. Files are matched to nominees by name in the file name (e.g. <code>Aisha_Rahman_CV.pdf</code>; two parts of the name are enough). On the next page, pick the nominee for any file that wasn't matched.") }}</p>
 <form method="post" action="/i/{{ i.id }}/cvs" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf }}">
 {{ m.file_input("files", ".pdf,.docx", _("CV files"), multiple=True) }}<div class="actions"><button>{{ _("Upload CVs") }}</button></div></form></fieldset></section>
 
-<section class="card{{ " locked" if done.get(4) }}"><h2>{{ _("Step 4 · AI fit rating") }}</h2>
-{{ locked_note(4) }}<fieldset class="lockable" {{ "disabled" if done.get(4) }}>
+<section class="card{{ card_class(4) }}"><h2>{{ _("Step 4 · AI fit rating") }}</h2>
+{{ locked_note(4) }}<fieldset class="lockable" {{ closed(4) }}>
 <p class="small muted">{{ _("{n} CV(s) ready to screen. Only nominees with recorded consent are screened. High and Moderate Fit are shortlisted automatically; you can change any category with a reason on the nominee's page.", n=eligible) }}</p>
 {% if not eligible %}<div class="notice small"><strong>{{ _("Why nothing is ready:") }}</strong>
 {% if not blockers.total %} {{ _("no nominees yet. Import the survey results first (step 2).") }}
@@ -57,8 +62,8 @@
 <div class="actions"><button class="secondary small">{{ _("Record consent") }}</button></div></form></details>{% endif %}
 <form method="post" action="/i/{{ i.id }}/screen"><input type="hidden" name="csrf" value="{{ csrf }}"><button {{ "disabled" if not eligible }}>{{ _("Run AI fit rating") }}</button></form></fieldset></section>
 
-<section class="card{{ " locked" if done.get(6) }}"><h2>{{ _("Step 6 · Send assessment links") }}</h2>
-{{ locked_note(6) }}<fieldset class="lockable" {{ "disabled" if done.get(6) }}>
+<section class="card{{ card_class(6) }}"><h2>{{ _("Step 6 · Send assessment links") }}</h2>
+{{ locked_note(6) }}<fieldset class="lockable" {{ closed(6) }}>
 <p class="small muted">{{ _("{n} shortlisted candidate(s). Press Invite next to a nominee below: Outlook opens a new message with their name and personal link, and you check it and press Send. Or download a mail-merge list (name, email, personal link). Creating links again replaces older ones.", n=shortlisted) }}</p>
 <form method="post" action="/i/{{ i.id }}/links.csv" class="actions"><input type="hidden" name="csrf" value="{{ csrf }}">
 <button name="scope" value="new" {{ "disabled" if not shortlisted }}>{{ _("Download links for candidates without one") }}</button>
@@ -77,7 +82,7 @@
 <td class="small">{% if c.cv_status == "ok" %}✓{% elif c.cv_status %}<span class="pill warn">{{ _(c.cv_status) }}</span>{% else %}—{% endif %}</td>
 <td>{{ m.fit_pill(c.fit_final) }}{% if c.fit_override_reason %} <span class="small muted" title="{{ c.fit_override_reason }}">{{ _("(changed)") }}</span>{% endif %}</td>
 <td>{{ m.status_pill(c.status) }}{% if c.last_error %}<div class="small overdue">{{ _(c.last_error) }}</div>{% endif %}</td><td class="outcome">{{ m.outcome_pill(c.outcome) }}</td>
-<td class="invite-cell">{% if c.status in wf.INVITABLE %}{{ m.invite_button(c, step6_done, "initiative") }}{% if not c.email %}<div class="small muted">{{ _("No email on record") }}</div>{% endif %}{% endif %}{{ m.invite_note(c.last_invite) }}{% if not c.last_invite and c.status not in wf.INVITABLE %}—{% endif %}</td></tr>
+<td class="invite-cell">{% if c.status in wf.INVITABLE %}{{ m.invite_button(c, invite_block, "initiative") }}{% if not c.email %}<div class="small muted">{{ _("No email on record") }}</div>{% endif %}{% endif %}{{ m.invite_note(c.last_invite) }}{% if not c.last_invite and c.status not in wf.INVITABLE %}—{% endif %}</td></tr>
 {% else %}<tr><td colspan="8">{{ _("No nominees yet. Import the survey results (step 2).") }}</td></tr>{% endfor %}</tbody></table></div>
 </section>
 

@@ -239,7 +239,7 @@ def initiative(iid: int, request: Request):
     shortlisted = db.q1("SELECT COUNT(*) n FROM candidates WHERE initiative_id=? AND status IN ('Shortlisted','Invited','In Assessment','Follow-up Requested')", (iid,))["n"]
     return render(request, "initiative.html", i=i, steps=workflow.step_progress(iid), cands=cands, status=status,
                   blockers=workflow.screening_blockers(iid),
-                  eligible=eligible, shortlisted=shortlisted, statuses=workflow.STATUSES, step6_done=bool(step_locked(iid, 6)))
+                  eligible=eligible, shortlisted=shortlisted, statuses=workflow.STATUSES, invite_block=workflow.step_block(iid, 6))
 
 
 @app.post("/i/{iid}/step/{no}")
@@ -248,7 +248,7 @@ async def initiative_step(iid: int, no: int, request: Request):
     get_init(iid)
     f = await form(request)
     try:
-        workflow.set_step(iid, no, f.get("complete") == "1")
+        workflow.set_step(iid, no, f.get("complete") == "1", in_order=True)
     except WorkflowError as e:
         return back(f"/i/{iid}", err=str(e))
     return back(f"/i/{iid}")
@@ -289,11 +289,10 @@ def initiative_export(iid: int, request: Request):
 
 
 def step_locked(iid: int, no: int) -> RedirectResponse | None:
-    """Actions belonging to a step marked complete are refused until the step is reopened."""
-    row = db.q1("SELECT completed_at FROM initiative_steps WHERE initiative_id=? AND step_no=?", (iid, no))
-    if row and row["completed_at"]:
-        return back(f"/i/{iid}", err=f"Step {no} is marked complete. Reopen it to make changes.")
-    return None
+    """Steps open one at a time: a step's actions are refused once it is complete (until reopened)
+    and before the steps ahead of it are done."""
+    reason = workflow.step_block(iid, no)
+    return back(f"/i/{iid}", err=reason) if reason else None
 
 
 # ------------------------------------------------------------------ survey import
@@ -485,7 +484,7 @@ def candidate_ctx(c: dict) -> dict:
         audit=db.q("SELECT * FROM audit WHERE candidate_id=? ORDER BY id DESC LIMIT 150", (c["id"],)),
         game=db.q1("SELECT * FROM game_sessions WHERE candidate_id=?", (c["id"],)),
         invites=db.q("SELECT * FROM emails WHERE candidate_id=? AND kind='invite' ORDER BY id DESC", (c["id"],)),
-        step6_done=bool(step_locked(c["initiative_id"], 6)),
+        invite_block=workflow.step_block(c["initiative_id"], 6),
     )
 
 
@@ -526,10 +525,10 @@ async def candidate_action(cid: int, action: str, request: Request, background: 
             # With JavaScript the page asks for JSON and opens Outlook itself; without it, a page with the draft.
             wants_json = "application/json" in request.headers.get("accept", "")
             lang = request.cookies.get("lang", "en")
-            locked = step_locked(c["initiative_id"], 6)
+            locked = workflow.step_block(c["initiative_id"], 6)
             try:
                 if locked:
-                    raise WorkflowError("Step 6 is marked complete. Reopen it to send invitations.")
+                    raise WorkflowError(locked)
                 res = workflow.prepare_invite(c, lang)
             except WorkflowError as e:
                 if wants_json:

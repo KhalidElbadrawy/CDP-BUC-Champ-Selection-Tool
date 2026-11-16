@@ -10,6 +10,8 @@ A tool for the **CDP Change Lead** to select Business User Champions for each pl
 Version 1 (the multi-role nomination tool) is kept on the `v1` and `main` branches.
 
 ## The 9 steps (per initiative)
+Steps open one at a time. The current step is highlighted and has **Mark complete**; later steps are greyed out, with their actions closed, until their turn; completed steps turn green and lock until you **Reopen** them.
+
 1. **Collect nominations** in your survey tool (for example Microsoft Forms). Include a question confirming the nominee agreed to AI screening of their CV.
 2. **Import survey results** (Excel or CSV). Match the columns once; the tool remembers them. Duplicates are skipped; nominees without consent are marked *No Consent* and never screened.
 3. **Upload CVs** in bulk (PDF or DOCX). Files are matched by the nominee's name in the file name; assign any that don't match.

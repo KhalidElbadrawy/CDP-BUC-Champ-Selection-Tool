@@ -485,6 +485,10 @@ AR.update({
     "Use the written version": "استخدام النسخة المكتوبة",
     "Both versions are assessed against the same scorecard. Once you start one, you cannot switch.": "تُقيَّم النسختان وفق بطاقة التقييم نفسها. وبعد أن تبدأ إحداهما لا يمكنك التبديل.",
     "Choose file": "اختر ملفاً", "Choose files": "اختر الملفات", "No file chosen": "لم يُختر ملف", "{n} files chosen": "الملفات المختارة: {n}",
+    # steps open one at a time
+    "Not open yet: this step opens when step {no} is complete.": "لم تُفتح بعد: تُفتح هذه الخطوة عند اكتمال الخطوة {no}.",
+    "Opens when step {no} is complete.": "تُفتح عند اكتمال الخطوة {no}.",
+    "Not open yet": "لم تُفتح بعد",
     # initiatives page
     "Go to initiatives": "الانتقال إلى المبادرات",
     "No initiatives yet. Create your first one on the Initiatives page.": "لا توجد مبادرات بعد. أنشئ أول مبادرة في صفحة المبادرات.",
@@ -598,6 +602,8 @@ AR_PATTERNS: dict[str, str] = {
     # flash messages
     r"Deleted (\d+) nominee record\(s\) and (\d+) CV file\(s\)\.": "تم حذف سجلات المرشحين ({0}) وملفات السير الذاتية ({1}).",
     r"Step (\d+) is marked complete\.": "الخطوة {0} محددة كمكتملة.",
+    r"Step (\d+) isn't open yet\.": "الخطوة {0} لم تُفتح بعد.",
+    r"Complete step (\d+) first\.": "أكمل الخطوة {0} أولاً.",
     r"Imported (\d+) nominee\(s\); (\d+) duplicate\(s\) skipped\.": "تم استيراد {0} من المرشحين، وتخطي {1} من الترشيحات المكررة.",
     r"Notes: (.+)": "ملاحظات: {0}",
     r"Row (\d+): (.+) is already in this initiative \(duplicate nomination recorded\)\.": "الصف {0}: {1} موجود بالفعل في هذه المبادرة (سُجّل ترشيح مكرر).",

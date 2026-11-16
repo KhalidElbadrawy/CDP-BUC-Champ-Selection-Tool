@@ -53,7 +53,7 @@
 {% if c.status in wf.INVITABLE %}
 <div class="invite-box"><h3>{{ _("Invite by Outlook") }}</h3>
 <p class="small">{% if c.email %}{{ _("Opens a new Outlook message to {email} with {name}'s personal link. You check it and press Send.", email=c.email, name=c.name) }}{% else %}{{ _("Opens a new Outlook message with {name}'s personal link. There is no email address on record, so type it in the To line.", name=c.name) }}{% endif %}</p>
-<div class="actions" style="margin-top:6px">{{ m.invite_button(c, step6_done) }}{{ m.invite_note(invites[0] if invites else None) }}</div>
+<div class="actions" style="margin-top:6px">{{ m.invite_button(c, invite_block) }}{{ m.invite_note(invites[0] if invites else None) }}</div>
 </div>
 <h3>{{ _("Or create a link to send yourself") }}</h3>
 <div class="actions">

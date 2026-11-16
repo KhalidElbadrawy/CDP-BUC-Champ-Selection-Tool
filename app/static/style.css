@@ -326,3 +326,12 @@ fieldset.lockable:disabled { opacity: .38; filter: grayscale(1); pointer-events:
 .invite-dialog .idlg-x { float: inline-end; margin: -8px -8px 0 0; }
 /* a row of fields with its button: the button lines up with the inputs, not the labels */
 .form-row > :last-child { align-self: end; }
+
+/* steps not reached yet: greyed out until their turn */
+.steplist li.upcoming { opacity: .42; }
+.steplist li.upcoming .stepnum { background: rgba(255,255,255,.05); color: var(--faint); box-shadow: none; }
+.steplist li.upcoming .stepbody strong { color: var(--muted); }
+.step-wait { display: inline-grid; place-items: center; width: 34px; height: 34px; color: var(--faint); }
+.card.upcoming { background: #090d15; box-shadow: none; border-color: var(--line); }
+.card.upcoming > h2 { color: var(--faint); }
+.upcoming-note { margin: -4px 0 14px; padding: 10px 12px; border: 1px dashed var(--line-strong); border-radius: var(--radius-chip); color: var(--muted); font-size: .88rem; }
