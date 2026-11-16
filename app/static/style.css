@@ -324,3 +324,5 @@ fieldset.lockable:disabled { opacity: .38; filter: grayscale(1); pointer-events:
 .invite-dialog h2 { margin-top: 0; }
 .invite-dialog textarea { width: 100%; min-height: 200px; font: .85rem/1.55 var(--font); }
 .invite-dialog .idlg-x { float: inline-end; margin: -8px -8px 0 0; }
+/* a row of fields with its button: the button lines up with the inputs, not the labels */
+.form-row > :last-child { align-self: end; }

@@ -16,7 +16,7 @@
       <polygon points="10,2 30,2 40,20 30,38 10,38 0,20" fill="url(#bm)"/><polygon points="14,10 26,10 32,20 26,30 14,30 8,20" fill="#05070d" opacity=".55"/><path d="M14 21l4 4 8-9" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <span class="brand-text">{{ _("Champion Selection") }}<small>{{ _("Common Digital Platforms") }}</small></span></a>
   <nav aria-label="{{ _("Main") }}">
-    {% if is_lead %}{% set path = request.url.path %}<a href="/" {{ 'aria-current="page"' if path == "/" or path.startswith("/i/") or path.startswith("/c/") }}>{{ _("Dashboard") }}</a><a href="/settings" {{ 'aria-current="page"' if path == "/settings" }}>{{ _("Settings") }}</a><a href="/audit" {{ 'aria-current="page"' if path == "/audit" }}>{{ _("Audit trail") }}</a>{% endif %}
+    {% if is_lead %}{% set path = request.url.path %}<a href="/" {% if path == "/" %}aria-current="page"{% endif %}>{{ _("Dashboard") }}</a><a href="/initiatives" {% if path == "/initiatives" or path.startswith("/i/") or path.startswith("/c/") %}aria-current="page"{% endif %}>{{ _("Initiatives") }}</a><a href="/settings" {% if path == "/settings" %}aria-current="page"{% endif %}>{{ _("Settings") }}</a><a href="/audit" {% if path == "/audit" %}aria-current="page"{% endif %}>{{ _("Audit trail") }}</a>{% endif %}
     {% if lang == "ar" %}<a href="/lang/en" lang="en">English</a>{% else %}<a href="/lang/ar" lang="ar">العربية</a>{% endif %}
     {% if is_lead %}<a href="/logout">{{ _("Sign out") }}</a>{% endif %}
   </nav>

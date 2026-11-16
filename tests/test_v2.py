@@ -145,7 +145,7 @@ def test_not_shortlisted_cannot_get_link():
 
 # ---------------------------------------------------------------- access control
 def test_lead_pages_require_sign_in(client):
-    for path in ("/", "/i/1", f"/c/{by_name('Aisha Rahman')['id']}", "/settings", "/audit", "/export.csv"):
+    for path in ("/", "/initiatives", "/i/1", f"/c/{by_name('Aisha Rahman')['id']}", "/settings", "/audit", "/export.csv"):
         r = client.get(path, follow_redirects=False)
         assert r.status_code == 303 and r.headers["location"].startswith("/login")
     assert client.post("/login", data={"password": "wrong"}).status_code == 401
@@ -542,6 +542,7 @@ def test_lead_screens_fully_in_arabic(client):
              f"/i/{c['initiative_id']}": ["الخطوات", "استيراد نتائج الاستبيان", "مسح البيانات المحفوظة لهذه المبادرة"],
              f"/c/{c['id']}": ["تقييم ملاءمة السيرة الذاتية بالذكاء الاصطناعي", "رابط تقييم المرحلة الثانية", "السجلات والتاريخ"],
              f"/c/{c['id']}/report": ["تقرير التقييم", "المرحلة الأولى: ملاءمة السيرة الذاتية", "المعيار"],
+             "/initiatives": ["المبادرات", "إنشاء مبادرة", "النشطة"],
              "/settings": ["بطاقة التقييم", "فئات الملاءمة (فرز السير الذاتية)"],
              "/audit": ["سجل التدقيق", "الإجراء"]}
     leftovers = ["Dashboard", "Champions nominated", "Mark complete", "Run AI fit rating", "Phase 2 assessment link",
@@ -646,3 +647,21 @@ def test_invite_rules_and_long_names(client):
                                         link, "2026-12-16", lang, "mohammed.alhashimi@department-of-finance.gov.ae")
         assert len(invite_email.mailto("mohammed.alhashimi@department-of-finance.gov.ae", subj, body)) <= invite_email.MAILTO_LIMIT
         assert link in body and "الهاشمي" in body
+
+
+def test_initiatives_have_their_own_page(client):
+    login(client)
+    home = client.get("/").text
+    assert 'href="/initiatives"' in home and 'action="/initiatives"' not in home  # no create form on the dashboard
+    page = client.get("/initiatives").text
+    assert 'action="/initiatives"' in page and "ERP Release 3" in page and "HR Self-Service Rollout" in page
+    assert 'aria-current="page">Initiatives' in page
+    assert 'aria-current="page">Initiatives' in client.get("/i/1").text  # an initiative's page sits under Initiatives
+    r = client.post("/initiatives", data={"csrf": csrf(client), "name": ""}, follow_redirects=False)
+    assert r.headers["location"].startswith("/initiatives?err=")
+    r = client.post("/initiatives", data={"csrf": csrf(client), "name": "Page Test"}, follow_redirects=False)
+    iid = int(r.headers["location"].split("/")[2].split("?")[0])
+    assert "Page Test" in client.get("/initiatives").text
+    r = client.post(f"/i/{iid}/clear", data={"csrf": csrf(client), "scope": "initiative", "confirm_name": "Page Test"},
+                    follow_redirects=False)
+    assert r.headers["location"].startswith("/initiatives?msg=")

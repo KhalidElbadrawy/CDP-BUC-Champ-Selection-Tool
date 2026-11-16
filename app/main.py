@@ -167,14 +167,23 @@ def dashboard(request: Request):
     fe = int(qp["entity"]) if qp.get("entity", "").isdigit() else None
     fc = qp.get("category") or None
     d = workflow.dashboard(fi, fe, fc)
+    return render(request, "dashboard.html", d=d, initiatives=db.q("SELECT * FROM initiatives ORDER BY status, id DESC"),
+                  fi=fi, fe=fe, fc=fc, entities=db.q("SELECT * FROM entities ORDER BY name"))
+
+
+@app.get("/initiatives", response_class=HTMLResponse)
+def initiatives_page(request: Request):
+    lead(request)
     inits = db.q("SELECT * FROM initiatives ORDER BY status, id DESC")
     for i in inits:
         steps = workflow.step_progress(i["id"])
         i["done"] = sum(1 for s in steps if s["completed_at"])
         i["current"] = next((s for s in steps if s["current"]), None)
-        i["count"] = db.q1("SELECT COUNT(*) n FROM candidates WHERE initiative_id=? AND status!='Withdrawn'", (i["id"],))["n"]
-    return render(request, "dashboard.html", d=d, initiatives=inits, fi=fi, fe=fe, fc=fc, steps_total=len(workflow.STEPS),
-                  entities=db.q("SELECT * FROM entities ORDER BY name"))
+        counts = db.q1("SELECT SUM(status!='Withdrawn') n, SUM(status IN ('Shortlisted','Invited','In Assessment','Assessing',"
+                       "'Follow-up Requested','Assessed','Approved','Not Approved')) s, SUM(status='Approved') a "
+                       "FROM candidates WHERE initiative_id=?", (i["id"],))
+        i["count"], i["shortlisted"], i["approved"] = counts["n"] or 0, counts["s"] or 0, counts["a"] or 0
+    return render(request, "initiatives.html", initiatives=inits, steps_total=len(workflow.STEPS))
 
 
 @app.get("/export.csv")
@@ -208,7 +217,7 @@ async def create_initiative(request: Request):
     try:
         iid = workflow.create_initiative(f.get("name"), f.get("platform"), f.get("description"))
     except WorkflowError as e:
-        return back("/", err=str(e))
+        return back("/initiatives", err=str(e))
     return back(f"/i/{iid}", msg="Initiative created. Start with step 1.")
 
 
@@ -269,7 +278,7 @@ async def initiative_clear(iid: int, request: Request):
     delete_all = f.get("scope") == "initiative"
     res = workflow.clear_initiative(iid, delete_initiative=delete_all)
     msg = f"Deleted {res['nominees']} nominee record(s) and {res['files']} CV file(s)."
-    return back("/", msg=msg + " The initiative was removed.") if delete_all else back(f"/i/{iid}", msg=msg + " Steps were reset.")
+    return back("/initiatives", msg=msg + " The initiative was removed.") if delete_all else back(f"/i/{iid}", msg=msg + " Steps were reset.")
 
 
 @app.get("/i/{iid}/export.csv")

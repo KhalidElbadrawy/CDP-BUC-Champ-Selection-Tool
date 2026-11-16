@@ -40,7 +40,7 @@
 {% if r.phase2_focus %}<h3>{{ _("What phase 2 should explore") }}</h3><ul class="small">{% for g in r.phase2_focus %}<li dir="auto">{{ g }}</li>{% endfor %}</ul>{% endif %}</div></div>
 <p class="small muted">{{ _("A CV shows experience, not behaviour. This rating is a screening step; the phase 2 assessment tests behaviour.") }}</p>
 {% if c.status in ("Shortlisted", "Not Shortlisted") %}<details><summary>{{ _("Change the fit category") }}</summary>
-<form method="post" action="/c/{{ c.id }}/fit" class="grid g3"><input type="hidden" name="csrf" value="{{ csrf }}">
+<form method="post" action="/c/{{ c.id }}/fit" class="grid g3 form-row"><input type="hidden" name="csrf" value="{{ csrf }}">
 <div><label for="cat">{{ _("Fit category") }}</label><select id="cat" name="category">{% for f in scoring.FIT_CATEGORIES %}<option value="{{ f }}" {{ "selected" if f == c.fit_final }}>{{ _(f) }}</option>{% endfor %}</select></div>
 <div><label for="rs">{{ _("Reason *") }}</label><input dir="auto" id="rs" type="text" name="reason" required></div><div><button class="secondary">{{ _("Save category") }}</button></div></form></details>{% endif %}
 {% else %}<p class="muted">{{ _("Not yet rated.") }}</p>{% endif %}

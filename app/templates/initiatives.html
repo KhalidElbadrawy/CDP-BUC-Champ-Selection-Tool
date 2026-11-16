@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% block title %}{{ _("Initiatives") }} · {{ _("CDP Champion Selection") }}{% endblock %}{% block content %}
+<section class="hero" aria-labelledby="inits-title">
+  <div class="eyebrow">{{ _("CDP Business User Champions") }}</div>
+  <h1 id="inits-title">{{ _("Initiatives") }}</h1>
+  <p>{{ _("Each initiative is usually a platform release. It follows the same nine steps, from collecting nominations to approving champions.") }}</p>
+</section>
+
+<section class="card" aria-labelledby="new-title"><h2 id="new-title">{{ _("Create an initiative") }}</h2>
+<form method="post" action="/initiatives" class="grid g3 form-row"><input type="hidden" name="csrf" value="{{ csrf }}">
+<div><label for="in">{{ _("Name *") }}</label><input dir="auto" id="in" type="text" name="name" required placeholder="{{ _("e.g. ERP Release 3") }}"{{ " autofocus" if not initiatives }}></div>
+<div><label for="ip">{{ _("Platform") }}</label><input dir="auto" id="ip" type="text" name="platform" placeholder="{{ _("e.g. ERP") }}"></div>
+<div><label for="id">{{ _("Description") }}</label><input dir="auto" id="id" type="text" name="description"></div>
+<div><button>{{ _("Create initiative") }}</button></div></form>
+</section>
+
+{% for group, label in [("open", _("Active")), ("closed", _("Closed"))] %}{% set rows = initiatives|selectattr("status", "equalto", group)|list if group == "closed" else initiatives|rejectattr("status", "equalto", "closed")|list %}
+{% if rows or group == "open" %}<section class="card"><h2>{{ label }} <span class="small muted">({{ rows|length }})</span></h2>
+<div class="init-list">{% for i in rows %}
+<a class="init-row" href="/i/{{ i.id }}">
+  <div class="init-main"><strong>{{ i.name }}</strong>{% if i.platform %} <span class="muted small">· {{ i.platform }}</span>{% endif %}{% if i.status == "closed" %} <span class="pill">{{ _("closed") }}</span>{% endif %}
+  {% if i.description %}<div class="small muted" dir="auto">{{ i.description }}</div>{% endif %}
+  <div class="small muted">{{ _("{n} nominee(s)", n=i.count) }} · {{ _("{n} shortlisted", n=i.shortlisted) }} · {{ _("{n} approved", n=i.approved) }}</div>
+  <div class="small">{% if i.current %}{{ _("Next: step {no}, {title}", no=i.current.no, title=_(i.current.title)) }}{% else %}{{ _("All steps complete") }}{% endif %}</div></div>
+  <div class="init-prog"><div class="bar" aria-hidden="true"><span style="width:{{ (100 * i.done / steps_total)|round|int }}%"></span></div><span class="small">{{ _("{done} of {total} steps", done=i.done, total=steps_total) }}</span></div>
+</a>{% else %}<p class="muted">{{ _("No initiatives yet. Create the first one above.") if not initiatives else _("No active initiatives.") }}</p>{% endfor %}</div>
+</section>{% endif %}{% endfor %}
+{% endblock %}

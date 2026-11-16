@@ -485,6 +485,15 @@ AR.update({
     "Use the written version": "استخدام النسخة المكتوبة",
     "Both versions are assessed against the same scorecard. Once you start one, you cannot switch.": "تُقيَّم النسختان وفق بطاقة التقييم نفسها. وبعد أن تبدأ إحداهما لا يمكنك التبديل.",
     "Choose file": "اختر ملفاً", "Choose files": "اختر الملفات", "No file chosen": "لم يُختر ملف", "{n} files chosen": "الملفات المختارة: {n}",
+    # initiatives page
+    "Go to initiatives": "الانتقال إلى المبادرات",
+    "No initiatives yet. Create your first one on the Initiatives page.": "لا توجد مبادرات بعد. أنشئ أول مبادرة في صفحة المبادرات.",
+    "Each initiative is usually a platform release. It follows the same nine steps, from collecting nominations to approving champions.":
+        "كل مبادرة عادةً إصدار لإحدى المنصات، وتمر بالخطوات التسع نفسها، من جمع الترشيحات إلى اعتماد الأبطال.",
+    "Active": "النشطة", "Closed": "المغلقة",
+    "{n} shortlisted": "في القائمة المختصرة: {n}", "{n} approved": "المعتمدون: {n}",
+    "No initiatives yet. Create the first one above.": "لا توجد مبادرات بعد. أنشئ أول مبادرة أعلاه.",
+    "No active initiatives.": "لا توجد مبادرات نشطة.",
     # invitations through Outlook
     "Invitation": "الدعوة", "Invite": "دعوة", "Resend": "إعادة الإرسال",
     "Emailed {date}": "أُرسلت بالبريد في {date}", "Emailed": "أُرسلت بالبريد",

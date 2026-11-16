@@ -20,7 +20,7 @@ Version 1 (the multi-role nomination tool) is kept on the `v1` and `main` branch
 8. **Review reports.** Each report shows the CV fit, the game outcome (kept separate), the evidence-linked ratings and a recommendation. Labelled AI-generated and provisional.
 9. **Approve champions** with a short rationale.
 
-The **dashboard** shows entities, champions nominated, counts per fit category and approved champions, filtered by initiative, entity and fit category, with a CSV export.
+The **dashboard** shows entities, champions nominated, counts per fit category and approved champions, filtered by initiative, entity and fit category, with a CSV export. The **Initiatives** page lists every initiative with its progress through the nine steps, and is where you create new ones.
 
 ## LAUNCH WINDOW (phase 2 assessment)
 Candidates choose **LAUNCH WINDOW** (recommended, laptop or tablet with sound) or the **written version** (untimed, accessible, same story). Once started, they cannot switch; you can reset an unfinished game after a technical problem.
