@@ -693,3 +693,14 @@ def test_initiatives_have_their_own_page(client):
     r = client.post(f"/i/{iid}/clear", data={"csrf": csrf(client), "scope": "initiative", "confirm_name": "Page Test"},
                     follow_redirects=False)
     assert r.headers["location"].startswith("/initiatives?msg=")
+
+
+def test_report_says_game_choices_are_scored(client):
+    """The report must not read as if the game is unscored: choices are scored, the in-game scoreboard is not."""
+    login(client)
+    c = by_name("Hassan Ali")  # seeded with a finished game
+    html = client.get(f"/c/{c['id']}/report").text
+    assert "Scored from the nominee&#39;s choices in the LAUNCH WINDOW game" in html
+    assert "In-game results (not scored)" in html
+    assert "not part of the assessment score" not in html
+    assert html.index("Phase 2: behavioural assessment") < html.index("In-game results (not scored)")

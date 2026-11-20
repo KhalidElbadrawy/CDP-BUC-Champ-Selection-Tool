@@ -485,6 +485,14 @@ AR.update({
     "Use the written version": "استخدام النسخة المكتوبة",
     "Both versions are assessed against the same scorecard. Once you start one, you cannot switch.": "تُقيَّم النسختان وفق بطاقة التقييم نفسها. وبعد أن تبدأ إحداهما لا يمكنك التبديل.",
     "Choose file": "اختر ملفاً", "Choose files": "اختر الملفات", "No file chosen": "لم يُختر ملف", "{n} files chosen": "الملفات المختارة: {n}",
+    # report: what the game contributes
+    "Scored from the nominee's choices in the LAUNCH WINDOW game and their two real-work answers. Each rating cites the game moves it is based on.":
+        "تُحتسب الدرجة من اختيارات المرشح في لعبة نافذة الإطلاق ومن إجابتيه عن سؤالي العمل الفعلي. وتستشهد كل درجة بخطوات اللعبة التي تستند إليها.",
+    "Scored from the nominee's written answers to the LAUNCH WINDOW scenarios.": "تُحتسب الدرجة من إجابات المرشح المكتوبة عن مواقف نافذة الإطلاق.",
+    "In-game results (not scored)": "نتائج داخل اللعبة (غير محتسبة)",
+    "Rank, crew trust and launch readiness are feedback for the player inside the game, so they are not scored. The choices behind them are what is scored, above.":
+        "الرتبة وثقة الطاقم وجاهزية الإطلاق مؤشرات للاعب داخل اللعبة، لذا لا تُحتسب. أما الاختيارات التي أدت إليها فهي ما يُحتسب، كما في الأعلى.",
+    "In-game results (player feedback, not scored):": "نتائج داخل اللعبة (مؤشرات للاعب، غير محتسبة):",
     # steps open one at a time
     "Not open yet: this step opens when step {no} is complete.": "لم تُفتح بعد: تُفتح هذه الخطوة عند اكتمال الخطوة {no}.",
     "Opens when step {no} is complete.": "تُفتح عند اكتمال الخطوة {no}.",

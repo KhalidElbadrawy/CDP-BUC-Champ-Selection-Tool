@@ -24,15 +24,16 @@
 {% if screen.result.gaps %}<p class="small">{{ _("Gaps:") }} <bdi>{{ screen.result.gaps|join(" ") }}</bdi></p>{% endif %}{% else %}<p class="muted">{{ _("Not rated.") }}</p>{% endif %}
 </section>
 
-<section class="card"><h2>{{ _("Phase 2: game outcome") }}</h2>
-{% if game and game.outcome_json %}{% set g = game.outcome_json|fromjson %}<p>{{ _("LAUNCH WINDOW rank: {x}", x=_(g.rank)) }} · {{ _("Crew trust: {x}", x=g.trust) }} · {{ _("Launch readiness: {x}", x=g.ready) }} · {{ _("Crew members built up: {x}", x=g.crew) }} · {{ _("Safety lock: {x}", x=_("overridden") if g.ending == "override" else _("held")) }}</p>
-{% else %}<p class="muted">{{ _("Completed through the written scenarios (no game outcome).") if c.assessment_mode in ("text","offline") else _("Not played.") }}</p>{% endif %}
-<p class="small muted">{{ _("The game outcome is shown for context only. It is not part of the assessment score.") }}</p>
-</section>
-
 <section class="card"><h2>{{ _("Phase 2: behavioural assessment") }}</h2>
+<p class="small">{{ _("Scored from the nominee's choices in the LAUNCH WINDOW game and their two real-work answers. Each rating cites the game moves it is based on.") if c.assessment_mode == "game" else _("Scored from the nominee's written answers to the LAUNCH WINDOW scenarios.") }}</p>
 {% set detail = True %}{% include "_assessment.html" %}
 <p class="small muted">{{ _("Assessment mode:") }} {{ _({"text": "written scenarios", "offline": "offline document entered by the Change Lead", "game": "LAUNCH WINDOW game"}.get(c.assessment_mode, "—")) }}{% if asmt %} · {{ _("evidence version {v}", v=asmt.evidence_version) }} · {{ _("settings version {v}", v=asmt.config_version) }} · <bdi>{{ (asmt.completed_at or asmt.created_at)[:16]|replace("T", " ") }}</bdi>{% endif %}</p>
+</section>
+
+<section class="card"><h2>{{ _("In-game results (not scored)") }}</h2>
+{% if game and game.outcome_json %}{% set g = game.outcome_json|fromjson %}<p>{{ _("LAUNCH WINDOW rank: {x}", x=_(g.rank)) }} · {{ _("Crew trust: {x}", x=g.trust) }} · {{ _("Launch readiness: {x}", x=g.ready) }} · {{ _("Crew members built up: {x}", x=g.crew) }} · {{ _("Safety lock: {x}", x=_("overridden") if g.ending == "override" else _("held")) }}</p>
+{% else %}<p class="muted">{{ _("Completed through the written scenarios (no game outcome).") if c.assessment_mode in ("text","offline") else _("Not played.") }}</p>{% endif %}
+<p class="small muted">{{ _("Rank, crew trust and launch readiness are feedback for the player inside the game, so they are not scored. The choices behind them are what is scored, above.") }}</p>
 </section>
 
 <section class="card"><h2>{{ _("Decision") }}</h2>
