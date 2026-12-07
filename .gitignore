@@ -4,3 +4,9 @@ __pycache__/
 .env
 data/
 .pytest_cache/
+
+# on-premises deployment: real settings and TLS keys never go into git
+deploy/cdp.env
+deploy/nginx/certs/*
+!deploy/nginx/certs/.gitkeep
+cdp-champion-selection-*.tar.gz*

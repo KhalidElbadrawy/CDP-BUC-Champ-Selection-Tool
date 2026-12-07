@@ -2,7 +2,7 @@
    Solid near-black surfaces (no glass, no imagery), Noto Kufi Arabic, CDP blue #0095FF with the
    magenta companion used sparingly, pill buttons and motion.
    A deliberate single dark look; print falls back to plain black on white. */
-@import url('https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@300;400;500;700;800&display=swap');
+@import url('fonts.css');
 
 :root {
   /* CDP tokens */

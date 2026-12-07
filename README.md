@@ -56,13 +56,16 @@ On each initiative's page, **Clear stored data** permanently deletes that initia
 
 ## Run locally
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python -m app.seed          # fictional demo data + samples/nominations_sample.csv
 .venv/bin/uvicorn app.main:app
 ```
 Open http://localhost:8000 and sign in with the password **demo** (only when `CDP_LEAD_PASSWORD` is not set and not in production). Try importing `samples/nominations_sample.csv` into the "HR Self-Service Rollout" initiative. Hassan Ali's report shows a completed game; Noor Jaber is part-way through one.
 
 Tests: `.venv/bin/python -m pytest -q`
+
+## Host on your own servers
+For hosting inside your organisation (Docker or a Linux service, no internet access needed, your own AI model), see **[DEPLOY.md](DEPLOY.md)**: requirements, install, configuration, backups and restore, updates, and notes for a security review.
 
 ## Publish (Render)
 `render.yaml` sets up the server, a persistent disk and the daily jobs. In Render choose **New → Blueprint**, select this repository and the `v2` branch, and enter `ANTHROPIC_API_KEY` (or another provider's settings, see *Choosing the AI*), `CDP_LEAD_PASSWORD` and `CDP_BASE_URL` (your `https://…onrender.com` address). Until all are set, the site shows only a *Setup incomplete* checklist. Never run `app.seed` on the server.

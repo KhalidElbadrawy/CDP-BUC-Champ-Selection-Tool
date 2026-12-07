@@ -831,3 +831,36 @@ def test_provider_shown_in_settings_and_setup_checks(client, monkeypatch):
     page = client.get("/settings").text
     assert "Azure OpenAI at contoso.openai.azure.com, deployment gpt-prod" in page
     assert "sent to your organisation&#39;s Azure OpenAI resource" in page and "az-key" not in page
+
+
+# ------------------------------------------------------------------ on-premises hosting
+def test_health_check_answers_even_before_setup(client, monkeypatch):
+    r = client.get("/healthz")
+    assert r.status_code == 200 and r.json() == {"status": "ok", "setup_complete": True}
+    monkeypatch.setenv("CDP_ENV", "production")           # setup incomplete: pages locked, health still answers
+    assert client.get("/login").status_code == 503
+    r = client.get("/healthz")
+    assert r.status_code == 200 and r.json()["setup_complete"] is False and "problems" not in r.text
+
+
+def test_no_page_loads_anything_from_the_internet(client):
+    login(client)
+    for url in ("/", "/initiatives", "/static/style.css", "/static/fonts.css"):
+        assert not re.search(r"https?://(?!cdp\.example|www\.w3\.org)", client.get(url).text), url
+    assert client.get("/static/fonts/NotoKufiArabic-VariableFont_wght.ttf").status_code == 200
+
+
+def test_backup_and_restore_round_trip(tmp_path):
+    from app import backup
+    before = db.q1("SELECT COUNT(*) n FROM entities")["n"]
+    archive = backup.create(tmp_path / "backups", keep=2)
+    assert archive.exists() and oct(archive.stat().st_mode)[-3:] == "600"
+    db.ex("INSERT INTO entities(name) VALUES ('Added after the backup')")
+    with pytest.raises(SystemExit, match="--yes"):
+        backup.restore(archive)                            # a restore needs explicit confirmation
+    backup.restore(archive, yes=True)
+    assert db.q1("SELECT COUNT(*) n FROM entities")["n"] == before
+    assert list(Path(config.settings.db_path).parent.glob("*.before-restore-*"))   # replaced data kept aside
+    for _ in range(3):
+        backup.create(tmp_path / "backups", keep=2)
+    assert len(list((tmp_path / "backups").glob("cdp-backup-*.tar.gz"))) <= 2

@@ -34,12 +34,13 @@ def setup_problems() -> list[str]:
     if not os.environ.get("CDP_SECRET_KEY"):
         problems.append("CDP_SECRET_KEY is missing: set it to a long random value.")
     if not s.base_url.startswith("https://"):
-        problems.append("CDP_BASE_URL must be the app's public https:// address (for example https://your-app.onrender.com).")
+        problems.append("CDP_BASE_URL must be the tool's https:// address, the one people open (for example https://champions.your-organisation.gov).")
     return problems
 
 
 async def scheduler_loop() -> None:
-    """Run the scheduled jobs (assessment retries, retention) every CDP_JOBS_EVERY_HOURS hours."""
+    """Run the scheduled jobs (assessment retries, retention) every CDP_JOBS_EVERY_HOURS hours,
+    and a backup too when CDP_BACKUP_DIR is set."""
     from app.main import run_jobs
     hours = float(os.environ.get("CDP_JOBS_EVERY_HOURS", "0") or 0)
     if hours <= 0:
@@ -51,4 +52,10 @@ async def scheduler_loop() -> None:
                 log.info("Scheduled jobs: %s", await run_jobs("scheduler"))
             except Exception:  # never let the loop die
                 log.exception("Scheduled jobs failed")
+            if os.environ.get("CDP_BACKUP_DIR"):   # optional daily backup alongside the jobs
+                try:
+                    from app import backup
+                    log.info("Backup written: %s", await asyncio.to_thread(backup.create))
+                except Exception:
+                    log.exception("Backup failed")
         await asyncio.sleep(hours * 3600)

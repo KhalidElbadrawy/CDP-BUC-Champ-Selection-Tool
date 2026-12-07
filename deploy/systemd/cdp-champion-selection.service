@@ -1,0 +1,22 @@
+# Running without Docker (Linux with Python 3.12). See DEPLOY.md, "Without Docker".
+[Unit]
+Description=CDP Champion Selection Tool
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=cdp
+Group=cdp
+WorkingDirectory=/opt/cdp-champion-selection
+EnvironmentFile=/etc/cdp-champion-selection/cdp.env
+Environment=CDP_ENV=production CDP_DB=/var/lib/cdp-champion-selection/cdp.sqlite3 CDP_UPLOAD_DIR=/var/lib/cdp-champion-selection/uploads CDP_JOBS_EVERY_HOURS=24
+ExecStart=/opt/cdp-champion-selection/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --proxy-headers --workers 1
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/cdp-champion-selection
+
+[Install]
+WantedBy=multi-user.target

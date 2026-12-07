@@ -51,7 +51,7 @@ def startup() -> None:
 @app.middleware("http")
 async def production_lock(request: Request, call_next):
     problems = production.setup_problems()
-    if problems and not request.url.path.startswith("/static"):
+    if problems and not request.url.path.startswith(("/static", "/healthz")):
         items = "".join(f"<li>{p}</li>" for p in problems)
         html = ("<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
                 "<title>Setup incomplete</title><link rel='stylesheet' href='/static/style.css'></head><body><main class='wrap'>"
@@ -60,6 +60,17 @@ async def production_lock(request: Request, call_next):
                 "<p class='muted'>After saving the settings, the service restarts and this page disappears.</p></div></main></body></html>")
         return HTMLResponse(html, status_code=503)
     return await call_next(request)
+
+
+@app.get("/healthz")
+def healthz():
+    """For load balancers and container health checks: 200 while the tool and its database respond.
+    Says only whether setup is complete; the setup page itself lists what is missing."""
+    try:
+        db.q1("SELECT 1 AS ok")
+    except Exception as e:
+        return JSONResponse({"status": "error", "database": type(e).__name__}, status_code=503)
+    return {"status": "ok", "setup_complete": not production.setup_problems()}
 
 
 # ------------------------------------------------------------------ helpers
