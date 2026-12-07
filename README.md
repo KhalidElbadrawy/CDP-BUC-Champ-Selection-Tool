@@ -65,7 +65,23 @@ Open http://localhost:8000 and sign in with the password **demo** (only when `CD
 Tests: `.venv/bin/python -m pytest -q`
 
 ## Publish (Render)
-`render.yaml` sets up the server, a persistent disk and the daily jobs. In Render choose **New → Blueprint**, select this repository and the `v2` branch, and enter `ANTHROPIC_API_KEY`, `CDP_LEAD_PASSWORD` and `CDP_BASE_URL` (your `https://…onrender.com` address). Until all are set, the site shows only a *Setup incomplete* checklist. Never run `app.seed` on the server.
+`render.yaml` sets up the server, a persistent disk and the daily jobs. In Render choose **New → Blueprint**, select this repository and the `v2` branch, and enter `ANTHROPIC_API_KEY` (or another provider's settings, see *Choosing the AI*), `CDP_LEAD_PASSWORD` and `CDP_BASE_URL` (your `https://…onrender.com` address). Until all are set, the site shows only a *Setup incomplete* checklist. Never run `app.seed` on the server.
+
+## Choosing the AI
+The tool can use the AI service your organisation already approves. Set `CDP_AI_PROVIDER` and that provider's settings in the hosting settings (Render: **Environment**; locally: `.env`), and `CDP_AI_MODE=live`. Keys stay on the server.
+
+| `CDP_AI_PROVIDER` | Use it for | Settings |
+|---|---|---|
+| `anthropic` (default) | Claude through the Anthropic API | `ANTHROPIC_API_KEY`, `CDP_MODEL` (default `claude-sonnet-5-5`) |
+| `openai` | OpenAI's API | `OPENAI_API_KEY`, `CDP_MODEL`; optional `OPENAI_BASE_URL` |
+| `azure_openai` | Azure OpenAI in your own Azure tenant | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT`; optional `AZURE_OPENAI_API_VERSION` (default `2024-10-21`, or `v1`) |
+| `openai_compatible` | A model served inside your network: vLLM, Ollama, LiteLLM, LM Studio and other servers with an OpenAI-style `/chat/completions` API | `CDP_AI_BASE_URL` (e.g. `http://llm.internal:8000/v1`), `CDP_MODEL`; optional `CDP_AI_API_KEY`, `CDP_AI_CA_BUNDLE` for an internal certificate authority |
+
+Every provider gets the same prompts and safeguards: candidate material is treated as data, names, emails and phone numbers are removed first, the two assessments are separate requests, and each reply must match the same JSON schema before the tool accepts it. **Settings → Service** shows which AI is in use and where evidence is sent.
+
+Replies are kept to the schema with strict structured outputs (`CDP_AI_JSON_MODE=schema`, the default). If a local server rejects that, set `CDP_AI_JSON_MODE=json` (JSON mode) or `prompt` (the schema is given in the prompt and the reply is checked). For local models, `CDP_AI_TEMPERATURE=0.1` keeps ratings steadier, and `CDP_AI_MAX_TOKENS` and `CDP_AI_TIMEOUT` can be raised for slower hardware.
+
+The assessment needs a capable model: one that follows long instructions, cites evidence and returns valid JSON reliably. Ratings can differ between models, so run the pilot calibration again whenever you change the model.
 
 ## Data handling
-CVs and answers are visible only to the signed-in Change Lead. Personal identifiers are removed before AI processing, and candidate material is treated as data, never as instructions. Every import, AI rating, override, link, assessment, decision and settings change is in the audit trail. CVs of closed records are deleted after the retention period.
+CVs and answers are visible only to the signed-in Change Lead. Personal identifiers are removed before AI processing, and the AI runs wherever `CDP_AI_PROVIDER` points (with `openai_compatible` or your own Azure tenant, evidence stays within your organisation's infrastructure). Candidate material is treated as data, never as instructions. Every import, AI rating, override, link, assessment, decision and settings change is in the audit trail. CVs of closed records are deleted after the retention period.

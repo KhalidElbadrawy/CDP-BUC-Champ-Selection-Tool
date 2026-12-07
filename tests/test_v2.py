@@ -704,3 +704,130 @@ def test_report_says_game_choices_are_scored(client):
     assert "In-game results (not scored)" in html
     assert "not part of the assessment score" not in html
     assert html.index("Phase 2: behavioural assessment") < html.index("In-game results (not scored)")
+
+
+# ------------------------------------------------------------------ configurable AI provider
+import httpx  # noqa: E402
+
+AI_ENV = ("CDP_AI_PROVIDER", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL", "AZURE_OPENAI_API_KEY",
+          "AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_DEPLOYMENT", "AZURE_OPENAI_API_VERSION", "CDP_AI_BASE_URL",
+          "CDP_AI_API_KEY", "CDP_MODEL", "CDP_AI_JSON_MODE", "CDP_AI_TEMPERATURE", "CDP_AI_MAX_TOKENS")
+
+
+def use_provider(monkeypatch, **env):
+    for k in AI_ENV:
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("CDP_AI_MODE", "live")
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    s = config.Settings()
+    monkeypatch.setattr(config, "settings", s)
+    return s
+
+
+def fake_ai(monkeypatch, *replies):
+    """Stands in for the provider's server: answers each request with the next (status, body)."""
+    seen, queue = [], list(replies)
+
+    def handler(request):
+        seen.append(request)
+        status, body = queue.pop(0) if len(queue) > 1 else queue[0]
+        return httpx.Response(status, json=body) if isinstance(body, dict) else httpx.Response(status, text=body)
+    monkeypatch.setattr(ai, "_http_transport", httpx.MockTransport(handler))
+    monkeypatch.setattr(ai, "_RETRY_DELAYS", (0, 0, 0))
+    return seen
+
+
+def chat(content, finish="stop", **message):
+    return {"choices": [{"finish_reason": finish, "message": {"role": "assistant", "content": content, **message}}]}
+
+
+FIT = {"fit_category": "High Fit", "summary": "Trains colleagues on the ERP.", "gaps": [], "phase2_focus": [],
+       "extracted": {"current_role": "Officer", "experience_summary": "", "platforms": ["ERP"], "workflows": []},
+       "evidence": [{"area": "peer support", "excerpt": "Trained new staff"}]}
+
+
+def test_openai_provider_sends_a_strict_schema_request(monkeypatch):
+    use_provider(monkeypatch, CDP_AI_PROVIDER="openai", OPENAI_API_KEY="sk-test", CDP_MODEL="gpt-test")
+    seen = fake_ai(monkeypatch, (200, chat(json.dumps(FIT))))
+    mode, result = asyncio.run(ai.cv_screen("CV text", "ERP", "Requisitions"))
+    assert mode == "live" and result["fit_category"] == "High Fit"
+    req = seen[0]
+    body = json.loads(req.content)
+    assert str(req.url) == "https://api.openai.com/v1/chat/completions"
+    assert req.headers["authorization"] == "Bearer sk-test"
+    assert body["model"] == "gpt-test" and [m["role"] for m in body["messages"]] == ["system", "user"]
+    fmt = body["response_format"]
+    assert fmt["type"] == "json_schema" and fmt["json_schema"]["strict"] is True
+    assert fmt["json_schema"]["schema"]["additionalProperties"] is False
+    assert "max_completion_tokens" in body and "temperature" not in body
+    assert "<candidate_evidence>" in body["messages"][1]["content"]   # same guarded prompt as with Claude
+
+
+def test_azure_openai_uses_the_deployment_and_api_key(monkeypatch):
+    use_provider(monkeypatch, CDP_AI_PROVIDER="azure", AZURE_OPENAI_ENDPOINT="https://contoso.openai.azure.com/",
+                 AZURE_OPENAI_API_KEY="az-key", AZURE_OPENAI_DEPLOYMENT="gpt-prod")
+    seen = fake_ai(monkeypatch, (200, chat(json.dumps(FIT))))
+    asyncio.run(ai.cv_screen("CV text", "ERP", ""))
+    req = seen[0]
+    assert req.url.path == "/openai/deployments/gpt-prod/chat/completions"
+    assert req.url.params["api-version"] == "2024-10-21"
+    assert req.headers["api-key"] == "az-key" and "authorization" not in req.headers
+    # Azure's newer v1 API: the deployment goes in the body as the model
+    use_provider(monkeypatch, CDP_AI_PROVIDER="azure_openai", AZURE_OPENAI_ENDPOINT="https://contoso.openai.azure.com",
+                 AZURE_OPENAI_API_KEY="az-key", AZURE_OPENAI_DEPLOYMENT="gpt-prod", AZURE_OPENAI_API_VERSION="v1")
+    seen = fake_ai(monkeypatch, (200, chat(json.dumps(FIT))))
+    asyncio.run(ai.cv_screen("CV text", "ERP", ""))
+    assert seen[0].url.path == "/openai/v1/chat/completions" and json.loads(seen[0].content)["model"] == "gpt-prod"
+
+
+def test_on_premises_model_with_prompted_json(monkeypatch):
+    use_provider(monkeypatch, CDP_AI_PROVIDER="ollama", CDP_AI_BASE_URL="http://llm.internal:11434/v1",
+                 CDP_MODEL="llama3.3", CDP_AI_JSON_MODE="prompt", CDP_AI_TEMPERATURE="0.1")
+    reply = {"criteria": {"empathy": {"rating": 4, "reasoning": "Reassured Noor.", "evidence_strength": "strong",
+                                      "excerpts": [{"text": "It's fine to ask", "source": "GAME-empathy"}]}}}
+    seen = fake_ai(monkeypatch, (200, chat("<think>weighing the evidence</think>\n```json\n" + json.dumps(reply) + "\n```")))
+    snap = {"platform": "ERP", "workflow": "", "sources": [{"id": "Q-empathy", "label": "Answer", "text": "..."}]}
+    out = asyncio.run(ai.assessment_pass(snap, "A"))
+    assert out["criteria"]["empathy"]["rating"] == 4 and out["criteria"]["judgment"]["rating"] is None
+    req = seen[0]
+    body = json.loads(req.content)
+    assert str(req.url) == "http://llm.internal:11434/v1/chat/completions" and "authorization" not in req.headers
+    assert "response_format" not in body and body["max_tokens"] == 8192 and body["temperature"] == 0.1
+    assert "JSON Schema" in body["messages"][0]["content"]
+    assert config.settings.ai_provider_label() == "model llama3.3 on llm.internal:11434"
+
+
+def test_provider_errors_and_retries(monkeypatch):
+    use_provider(monkeypatch, CDP_AI_PROVIDER="openai", OPENAI_API_KEY="sk-test", CDP_MODEL="gpt-test")
+    call = lambda: asyncio.run(ai._call_model("sys", "prompt", ai.CV_SCHEMA))
+    fake_ai(monkeypatch, (401, {"error": {"message": "bad key"}}))
+    with pytest.raises(ai.AIError, match="OPENAI_API_KEY"):
+        call()
+    seen = fake_ai(monkeypatch, (429, {"error": "slow down"}), (200, chat('{"fit_category": "Low Fit"}')))
+    assert call() == {"fit_category": "Low Fit"} and len(seen) == 2          # retried after the rate limit
+    fake_ai(monkeypatch, (400, {"error": {"message": "response_format json_schema is not supported"}}))
+    with pytest.raises(ai.AIError, match="CDP_AI_JSON_MODE"):
+        call()
+    fake_ai(monkeypatch, (200, chat('{"fit_cat', finish="length")))
+    with pytest.raises(ai.AIError, match="cut off"):
+        call()
+    fake_ai(monkeypatch, (200, chat(None, refusal="I can't help with that.")))
+    with pytest.raises(ai.AIError, match="declined"):
+        call()
+
+
+def test_provider_shown_in_settings_and_setup_checks(client, monkeypatch):
+    from app import production
+    s = use_provider(monkeypatch, CDP_AI_PROVIDER="azure_openai", AZURE_OPENAI_ENDPOINT="https://contoso.openai.azure.com",
+                     AZURE_OPENAI_API_KEY="az-key")
+    assert s.ai_mode == "demo" and "AZURE_OPENAI_DEPLOYMENT" in s.ai_mode_reason
+    monkeypatch.setenv("CDP_ENV", "production")
+    assert any("AZURE_OPENAI_DEPLOYMENT" in p for p in production.setup_problems())
+    monkeypatch.delenv("CDP_ENV")
+    use_provider(monkeypatch, CDP_AI_PROVIDER="azure_openai", AZURE_OPENAI_ENDPOINT="https://contoso.openai.azure.com",
+                 AZURE_OPENAI_API_KEY="az-key", AZURE_OPENAI_DEPLOYMENT="gpt-prod")
+    login(client)
+    page = client.get("/settings").text
+    assert "Azure OpenAI at contoso.openai.azure.com, deployment gpt-prod" in page
+    assert "sent to your organisation&#39;s Azure OpenAI resource" in page and "az-key" not in page

@@ -19,6 +19,8 @@ services:
         value: production         # turns on the safety lock; the demo launcher is always off
       - key: CDP_AI_MODE
         value: live
+      - key: CDP_AI_PROVIDER
+        value: anthropic          # or openai / azure_openai / openai_compatible: then add that provider's settings (README)
       - key: CDP_MODEL
         value: claude-sonnet-5-5
       - key: CDP_DB
@@ -32,7 +34,7 @@ services:
       - key: CDP_SECRET_KEY
         generateValue: true       # Render creates a random value for you
       - key: ANTHROPIC_API_KEY
-        sync: false               # you paste this into Render
+        sync: false               # you paste this into Render (only for CDP_AI_PROVIDER=anthropic)
       - key: CDP_LEAD_PASSWORD
         sync: false               # the Change Lead's sign-in password (10+ characters)
       - key: CDP_BASE_URL

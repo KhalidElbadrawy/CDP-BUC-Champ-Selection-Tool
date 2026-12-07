@@ -26,7 +26,9 @@ def setup_problems() -> list[str]:
     s = config.settings
     problems = []
     if s.ai_mode != "live":
-        problems.append("ANTHROPIC_API_KEY is missing (and CDP_AI_MODE must be 'live'): add your Anthropic API key.")
+        need = ", ".join(s.ai_missing) if s.ai_missing else "CDP_AI_MODE=live"
+        problems.append(f"Live AI is not set up for the '{s.ai_provider}' provider: add {need} "
+                        "(and set CDP_AI_MODE to 'live'). CDP_AI_PROVIDER chooses the AI service; see the README.")
     if len(s.lead_password) < 10:
         problems.append("CDP_LEAD_PASSWORD is missing or shorter than 10 characters: choose the Change Lead's sign-in password.")
     if not os.environ.get("CDP_SECRET_KEY"):

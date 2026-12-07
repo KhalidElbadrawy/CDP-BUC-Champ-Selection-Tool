@@ -179,8 +179,8 @@ AR.update({
     "Skip to content": "الانتقال إلى المحتوى",
     "Main": "القائمة الرئيسية",
     "Dashboard": "لوحة المتابعة",
-    "AI results are <strong>SIMULATED</strong> by a rule-based demo assessor. Add an Anthropic API key for live AI.":
-        "نتائج الذكاء الاصطناعي <strong>محاكاة</strong> يُنتجها مقيّم تجريبي قائم على قواعد ثابتة. أضف مفتاح Anthropic API لتفعيل الذكاء الاصطناعي الفعلي.",
+    "AI results are <strong>SIMULATED</strong> by a rule-based demo assessor. Set up an AI provider in the hosting settings for live AI.":
+        "نتائج الذكاء الاصطناعي <strong>محاكاة</strong> يُنتجها مقيّم تجريبي قائم على قواعد ثابتة. اضبط مزوّد ذكاء اصطناعي في إعدادات الاستضافة لتفعيل الذكاء الاصطناعي الفعلي.",
     "CDP Change Programme · AI results are provisional. Weights, thresholds and fit categories are proposed settings to calibrate in a pilot.":
         "برنامج التغيير للمنصات الرقمية المشتركة · نتائج الذكاء الاصطناعي مبدئية. الأوزان وحدود القبول وفئات الملاءمة إعدادات مقترحة تُعايَر في مرحلة تجريبية.",
     # sign-in
@@ -485,6 +485,15 @@ AR.update({
     "Use the written version": "استخدام النسخة المكتوبة",
     "Both versions are assessed against the same scorecard. Once you start one, you cannot switch.": "تُقيَّم النسختان وفق بطاقة التقييم نفسها. وبعد أن تبدأ إحداهما لا يمكنك التبديل.",
     "Choose file": "اختر ملفاً", "Choose files": "اختر الملفات", "No file chosen": "لم يُختر ملف", "{n} files chosen": "الملفات المختارة: {n}",
+    # AI provider
+    "Choose the AI with <code>CDP_AI_PROVIDER</code> in the hosting settings: <code>anthropic</code>, <code>openai</code>, <code>azure_openai</code> (your organisation's own Azure tenant) or <code>openai_compatible</code> (a model served inside your network), then set <code>CDP_AI_MODE=live</code>. The Change Lead password is <code>CDP_LEAD_PASSWORD</code>.":
+        "اختر الذكاء الاصطناعي عبر <code>CDP_AI_PROVIDER</code> في إعدادات الاستضافة: <code>anthropic</code> أو <code>openai</code> أو <code>azure_openai</code> (حساب Azure الخاص بمؤسستك) أو <code>openai_compatible</code> (نموذج يعمل داخل شبكتك)، ثم اضبط <code>CDP_AI_MODE=live</code>. كلمة مرور قائد التغيير هي <code>CDP_LEAD_PASSWORD</code>.",
+    "Evidence (with names, emails and phone numbers removed) is sent to Anthropic.": "تُرسل الأدلة (بعد حذف الأسماء والبريد الإلكتروني وأرقام الهاتف) إلى Anthropic.",
+    "Evidence (with names, emails and phone numbers removed) is sent to OpenAI.": "تُرسل الأدلة (بعد حذف الأسماء والبريد الإلكتروني وأرقام الهاتف) إلى OpenAI.",
+    "Evidence (with names, emails and phone numbers removed) is sent to your organisation's Azure OpenAI resource.": "تُرسل الأدلة (بعد حذف الأسماء والبريد الإلكتروني وأرقام الهاتف) إلى مورد Azure OpenAI الخاص بمؤسستك.",
+    "Evidence (with names, emails and phone numbers removed) is sent to your own model server.": "تُرسل الأدلة (بعد حذف الأسماء والبريد الإلكتروني وأرقام الهاتف) إلى خادم النموذج الخاص بكم.",
+    "The AI service rejected the credentials.": "رفضت خدمة الذكاء الاصطناعي بيانات الاعتماد.",
+    "The AI service does not support the requested reply format.": "لا تدعم خدمة الذكاء الاصطناعي صيغة الرد المطلوبة.",
     # report: what the game contributes
     "Scored from the nominee's choices in the LAUNCH WINDOW game and their two real-work answers. Each rating cites the game moves it is based on.":
         "تُحتسب الدرجة من اختيارات المرشح في لعبة نافذة الإطلاق ومن إجابتيه عن سؤالي العمل الفعلي. وتستشهد كل درجة بخطوات اللعبة التي تستند إليها.",
@@ -610,6 +619,8 @@ AR_PATTERNS: dict[str, str] = {
     # flash messages
     r"Deleted (\d+) nominee record\(s\) and (\d+) CV file\(s\)\.": "تم حذف سجلات المرشحين ({0}) وملفات السير الذاتية ({1}).",
     r"Step (\d+) is marked complete\.": "الخطوة {0} محددة كمكتملة.",
+    r"Live AI assessment enabled: (.+)\.": "التقييم الفعلي بالذكاء الاصطناعي مفعّل: {0}.",
+    r"CDP_AI_MODE=live was requested but (.+) is missing\.": "طُلب الإعداد CDP_AI_MODE=live لكن {0} غير موجود.",
     r"Step (\d+) isn't open yet\.": "الخطوة {0} لم تُفتح بعد.",
     r"Complete step (\d+) first\.": "أكمل الخطوة {0} أولاً.",
     r"Imported (\d+) nominee\(s\); (\d+) duplicate\(s\) skipped\.": "تم استيراد {0} من المرشحين، وتخطي {1} من الترشيحات المكررة.",

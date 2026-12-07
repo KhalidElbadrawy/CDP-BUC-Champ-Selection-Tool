@@ -583,6 +583,7 @@ def settings_page(request: Request):
     lead(request)
     version, cfg = scoring.current_config()
     return render(request, "settings.html", cfg=cfg, version=version, ai_reason=config.settings.ai_mode_reason,
+                  ai_data_note=config.settings.ai_data_note(),
                   history=db.q("SELECT version, note, created_at FROM config_versions ORDER BY version DESC"))
 
 
